@@ -2,7 +2,7 @@ import SwiftUI
 import WatchKit
 
 struct ContentView: View {
-    @StateObject private var audioManager = RealtimeAudioManager()
+    @StateObject private var audioManager: RealtimeAudioManager
     @StateObject private var client: MuseWebSocketClient
     @StateObject private var motionManager = WristMotionManager()
 

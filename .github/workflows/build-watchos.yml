@@ -25,6 +25,7 @@ jobs:
 
       - name: Compilar iOS Companion + MuseWatch.app embutido
         run: |
+          set +e
           xcodebuild \
             -project MuseWatch.xcodeproj \
             -scheme MuseWatchCompanion \
@@ -34,7 +35,16 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build > build.log 2>&1
+          STATUS=$?
+          if [ $STATUS -ne 0 ]; then
+            grep -E "error:|BUILD FAILED" build.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            tail -n 80 build.log
+            exit $STATUS
+          fi
+          tail -n 20 build.log
 
       - name: Empacotar MuseWatch.ipa
         run: |

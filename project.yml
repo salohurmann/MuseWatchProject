@@ -38,7 +38,7 @@ targets:
         sign: false
 
   MuseWatch:
-    type: application.watchapp
+    type: application
     platform: watchOS
     deploymentTarget: "11.0"
     sources:
@@ -63,4 +63,5 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.musewatch.companion.watchkitapp
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: false
         GENERATE_INFOPLIST_FILE: false
