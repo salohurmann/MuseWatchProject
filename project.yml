@@ -1,0 +1,66 @@
+name: MuseWatch
+options:
+  bundleIdPrefix: com.musewatch
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "11.0"
+
+targets:
+  MuseWatchCompanion:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: MuseWatchCompanion
+        excludes:
+          - Info.plist
+    info:
+      path: MuseWatchCompanion/Info.plist
+      properties:
+        CFBundleDisplayName: MuseWatch
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        NSLocalNetworkUsageDescription: "Necessário para conectar ao muse-proxy na sua rede local."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.musewatch.companion
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: false
+    dependencies:
+      - target: MuseWatch
+        embed: true
+        sign: false
+
+  MuseWatch:
+    type: application.watchapp
+    platform: watchOS
+    deploymentTarget: "11.0"
+    sources:
+      - path: MuseWatch
+        excludes:
+          - project.yml
+          - Info.plist
+    info:
+      path: MuseWatch/Info.plist
+      properties:
+        CFBundleDisplayName: MuseWatch
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.musewatch.companion
+        WKRunsIndependentlyOfCompanionApp: true
+        NSMicrophoneUsageDescription: "Necessário para conversar com o Muse em tempo real."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.musewatch.companion.watchkitapp
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        GENERATE_INFOPLIST_FILE: false

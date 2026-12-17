@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MuseWatch — Series 10 Interactive</title>
+  <style>
+    :root {
+      --bg: #070709;
+      --case-outer: #1a1b20;
+      --case-inner: #0d0e11;
+      --crown: #282a32;
+      --text-muted: rgba(255, 255, 255, 0.56);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 35%, #13151e 0%, var(--bg) 68%);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      overflow: hidden;
+    }
+
+    /* Moldura Apple Watch Series 10 (46mm Jet Black ultra-clean) */
+    .watch-rig {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .watch-band-top,
+    .watch-band-bottom {
+      position: absolute;
+      width: 176px;
+      height: 64px;
+      background: linear-gradient(90deg, #101116 0%, #1c1e26 50%, #101116 100%);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 0;
+    }
+
+    .watch-band-top {
+      top: -54px;
+      border-radius: 26px 26px 4px 4px;
+      box-shadow: inset 0 12px 24px rgba(0, 0, 0, 0.7);
+    }
+
+    .watch-band-bottom {
+      bottom: -54px;
+      border-radius: 4px 4px 26px 26px;
+      box-shadow: inset 0 -12px 24px rgba(0, 0, 0, 0.7);
+    }
+
+    .watch-case {
+      position: relative;
+      z-index: 2;
+      width: 296px;
+      height: 356px;
+      border-radius: 78px;
+      padding: 15px;
+      background: linear-gradient(145deg, #2b2d36 0%, #14151a 40%, #0b0c10 100%);
+      box-shadow:
+        0 34px 90px rgba(0, 0, 0, 0.85),
+        inset 0 1px 2px rgba(255, 255, 255, 0.24),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .watch-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 64px;
+      background: #000;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    }
+
+    /* Digital Crown + Botão Lateral */
+    .digital-crown {
+      position: absolute;
+      right: -14px;
+      top: 76px;
+      width: 16px;
+      height: 62px;
+      border-radius: 6px;
+      background: repeating-linear-gradient(
+        to bottom,
+        #343742 0px,
+        #343742 2px,
+        #191a20 2px,
+        #191a20 5px
+      );
+      box-shadow:
+        3px 0 8px rgba(0, 0, 0, 0.7),
+        inset -1px 0 1px rgba(255, 255, 255, 0.22);
+      cursor: ns-resize;
+      z-index: 1;
+      transition: transform 0.12s ease;
+    }
+
+    .digital-crown:active {
+      transform: translateX(-2px);
+    }
+
+    .side-button {
+      position: absolute;
+      right: -9px;
+      top: 166px;
+      width: 9px;
+      height: 78px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #2b2d36, #181920);
+      box-shadow: 2px 0 6px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      z-index: 1;
+      transition: transform 0.1s ease;
+    }
+
+    .side-button:active {
+      transform: translateX(-2px);
+    }
+
+    /* Páginas dentro do OLED (Avatar <-> Transcrição) */
+    .pages {
+      display: flex;
+      width: 200%;
+      height: 100%;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pages.show-transcript {
+      transform: translateX(-50%);
+    }
+
+    .page {
+      position: relative;
+      width: 50%;
+      height: 100%;
+      flex-shrink: 0;
+    }
+
+    canvas#museCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Pill ultra-discreta no topo (só aparece quando ativo ou desconectado) */
+    .status-pill {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: rgba(255, 255, 255, 0.78);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    .status-pill.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #34d399;
+    }
+
+    /* Card minimalista temporário (Generative UI style) */
+    .transient-card {
+      position: absolute;
+      bottom: 22px;
+      left: 14px;
+      right: 14px;
+      padding: 9px 13px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(14px);
+      font-size: 12px;
+      line-height: 1.32;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.92);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.26s ease, transform 0.26s ease;
+    }
+
+    .transient-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Indicador discreto de volume (Digital Crown) */
+    .crown-hud {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 4px;
+      height: 76px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    .crown-hud.visible {
+      opacity: 1;
+    }
+
+    .crown-hud-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 85%;
+      background: #4ade80;
+      border-radius: 999px;
+      transition: height 0.08s linear;
+    }
+
+    /* Página de Histórico */
+    .transcript-page {
+      padding: 24px 14px 28px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      scrollbar-width: none;
+    }
+
+    .transcript-page::-webkit-scrollbar {
+      display: none;
+    }
+
+    .transcript-empty {
+      margin: auto;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.45);
+      padding: 0 12px;
+    }
+
+    .transcript-item {
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .transcript-role {
+      font-size: 10px;
+      font-weight: 700;
+      margin-bottom: 2px;
+      letter-spacing: 0.02em;
+    }
+
+    .transcript-role.user { color: #38bdf8; }
+    .transcript-role.assistant { color: #c084fc; }
+
+    /* Pontinhos de página ultra-discretos */
+    .page-dots {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 5px;
+      z-index: 4;
+    }
+
+    .dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .dot.active {
+      background: rgba(255, 255, 255, 0.85);
+      transform: scale(1.2);
+    }
+
+    /* Controles discretos externos para testar no Windows */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      max-width: 420px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.82);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.5;
+      max-width: 380px;
+      padding: 0 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="watch-rig">
+    <div class="watch-band-top"></div>
+    <div class="watch-band-bottom"></div>
+
+    <div class="watch-case">
+      <div class="digital-crown" id="crown" title="Digital Crown (role ou arraste para ajustar volume)"></div>
+      <div class="side-button" id="sideButton" title="Botão Lateral (interromper / voltar)"></div>
+
+      <div class="watch-screen" id="watchScreen">
+        <div class="pages" id="pages">
+          <div class="page">
+            <canvas id="museCanvas"></canvas>
+            <div class="status-pill" id="statusPill">
+              <span class="status-dot" id="statusDot"></span>
+              <span id="statusText">Conectando</span>
+            </div>
+            <div class="transient-card" id="transientCard"></div>
+            <div class="crown-hud" id="crownHud">
+              <div class="crown-hud-fill" id="crownHudFill"></div>
+            </div>
+          </div>
+
+          <div class="page transcript-page" id="transcriptPage">
+            <div class="transcript-empty">Nenhuma conversa ainda.<br />Deslize de volta e toque no Muse para falar.</div>
+          </div>
+        </div>
+
+        <div class="page-dots">
+          <span class="dot active" id="dot0"></span>
+          <span class="dot" id="dot1"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="btnDoubleTap">Double Tap</button>
+    <button class="btn" id="btnPet">Carinho</button>
+    <button class="btn" id="btnShake">Sacudir Pulso</button>
+    <button class="btn" id="btnSwipe">Histórico</button>
+  </div>
+
+  <div class="hint">
+    <strong>Toque</strong> ou <strong>Segure</strong> no Muse para falar (áudio PCM 16 kHz real via WebSocket).<br />
+    <strong>Scroll</strong> na tela/coroa ajusta o volume · <strong>Duplo clique</strong> faz carinho.
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('museCanvas');
+      const ctx = canvas.getContext('2d');
+      const watchScreen = document.getElementById('watchScreen');
+      const pagesEl = document.getElementById('pages');
+      const statusPill = document.getElementById('statusPill');
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const transientCard = document.getElementById('transientCard');
+      const transcriptPage = document.getElementById('transcriptPage');
+      const crownHud = document.getElementById('crownHud');
+      const crownHudFill = document.getElementById('crownHudFill');
+      const dot0 = document.getElementById('dot0');
+      const dot1 = document.getElementById('dot1');
+
+      // Estado da aplicação
+      let state = 'idle'; // idle | listening | thinking | speaking | error
+      let isConnected = false;
+      let inputPower = 0;
+      let outputPower = 0;
+      let volume = 0.85;
+      let isHappyPetting = false;
+      let showingTranscript = false;
+      let transcripts = [];
+
+      // Física suave do avatar (mola + olhar + rotação)
+      let jumpY = 0;
+      let jumpVel = 0;
+      let spinAngle = 0;
+      let spinTarget = 0;
+      let gazeTargetX = 0;
+      let gazeTargetY = 0;
+      let gazeX = 0;
+      let gazeY = 0;
+
+      let cardTimer = null;
+      let crownTimer = null;
+      let petTimer = null;
+
+      // Redimensionamento HiDPI
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      // WebSocket bidirecional com reconexão automática
+      let ws = null;
+      let reconnectTimer = null;
+
+      function connectWS() {
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+        ws = new WebSocket(`${proto}://${location.host}`);
+        ws.binaryType = 'arraybuffer';
+
+        ws.onopen = () => {
+          isConnected = true;
+          updateStatusUI();
+        };
+
+        ws.onmessage = (event) => {
+          if (event.data instanceof ArrayBuffer) {
+            playPCM16Chunk(event.data);
+            return;
+          }
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'state' && msg.value) {
+              state = msg.value;
+              updateStatusUI();
+            } else if (msg.type === 'transcript' && msg.text) {
+              transcripts.push({ role: msg.role || 'assistant', text: msg.text });
+              if (transcripts.length > 50) transcripts.shift();
+              renderTranscripts();
+              showTransientCard(msg.text);
+            }
+          } catch {}
+        };
+
+        ws.onclose = () => {
+          isConnected = false;
+          state = 'error';
+          updateStatusUI();
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(connectWS, 2500);
+        };
+
+        ws.onerror = () => {
+          isConnected = false;
+          updateStatusUI();
+        };
+      }
+
+      function sendCommand(type) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type }));
+        }
+      }
+
+      // Áudio em tempo real (Web Audio API -> PCM Int16 16 kHz mono)
+      let audioCtx = null;
+      let mediaStream = null;
+      let micSource = null;
+      let processorNode = null;
+      let playbackCursor = 0;
+      let activePlaybackNodes = 0;
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      }
+
+      function downsampleTo16k(float32Data, inputRate) {
+        if (inputRate === 16000) return float32Data;
+        const ratio = inputRate / 16000;
+        const newLength = Math.floor(float32Data.length / ratio);
+        const result = new Float32Array(newLength);
+        for (let i = 0; i < newLength; i++) {
+          const start = Math.floor(i * ratio);
+          const end = Math.min(Math.floor((i + 1) * ratio), float32Data.length);
+          let sum = 0;
+          for (let j = start; j < end; j++) sum += float32Data[j];
+          result[i] = sum / Math.max(1, end - start);
+        }
+        return result;
+      }
+
+      async function startCapturing() {
+        try {
+          const ac = ensureAudioContext();
+          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          micSource = ac.createMediaStreamSource(mediaStream);
+          processorNode = ac.createScriptProcessor(2048, 1, 1);
+
+          processorNode.onaudioprocess = (e) => {
+            if (state !== 'listening') return;
+            const input = e.inputBuffer.getChannelData(0);
+            const resampled = downsampleTo16k(input, ac.sampleRate);
+
+            let sumSq = 0;
+            const pcm16 = new Int16Array(resampled.length);
+            for (let i = 0; i < resampled.length; i++) {
+              const s = Math.max(-1, Math.min(1, resampled[i]));
+              sumSq += s * s;
+              pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+            }
+            inputPower = Math.min(1, Math.sqrt(sumSq / Math.max(1, resampled.length)) * 4.2);
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(pcm16.buffer);
+            }
+          };
+
+          micSource.connect(processorNode);
+          processorNode.connect(ac.destination);
+        } catch {
+          // Sem permissão de microfone: continua funcionando suavemente com modo mock
+          inputPower = 0.25;
+        }
+      }
+
+      function stopCapturing() {
+        if (processorNode) {
+          processorNode.disconnect();
+          processorNode = null;
+        }
+        if (micSource) {
+          micSource.disconnect();
+          micSource = null;
+        }
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((t) => t.stop());
+          mediaStream = null;
+        }
+        inputPower = 0;
+      }
+
+      function playPCM16Chunk(arrayBuffer) {
+        const ac = ensureAudioContext();
+        const int16 = new Int16Array(arrayBuffer);
+        if (int16.length === 0) return;
+
+        const buffer = ac.createBuffer(1, int16.length, 16000);
+        const channel = buffer.getChannelData(0);
+        let sumSq = 0;
+        for (let i = 0; i < int16.length; i++) {
+          const v = int16[i] / 32768;
+          channel[i] = v;
+          sumSq += v * v;
+        }
+        const rms = Math.min(1, Math.sqrt(sumSq / int16.length) * 3.8);
+
+        const src = ac.createBufferSource();
+        const gain = ac.createGain();
+        gain.gain.value = volume;
+        src.buffer = buffer;
+        src.connect(gain);
+        gain.connect(ac.destination);
+
+        const now = ac.currentTime;
+        const startAt = Math.max(now + 0.02, playbackCursor);
+        playbackCursor = startAt + buffer.duration;
+        activePlaybackNodes++;
+        outputPower = Math.max(outputPower * 0.4, rms);
+
+        src.onended = () => {
+          activePlaybackNodes = Math.max(0, activePlaybackNodes - 1);
+          if (activePlaybackNodes === 0) {
+            outputPower = 0;
+          }
+        };
+
+        src.start(startAt);
+      }
+
+      function stopPlayback() {
+        playbackCursor = 0;
+        activePlaybackNodes = 0;
+        outputPower = 0;
+      }
+
+      // Ações de controle
+      function triggerJump() {
+        jumpVel = -7.2;
+      }
+
+      function startListening() {
+        stopPlayback();
+        sendCommand('start_listening');
+        state = 'listening';
+        updateStatusUI();
+        startCapturing();
+      }
+
+      function stopListening() {
+        stopCapturing();
+        sendCommand('stop_listening');
+        state = 'thinking';
+        updateStatusUI();
+      }
+
+      function interrupt() {
+        stopPlayback();
+        stopCapturing();
+        sendCommand('interrupt');
+        state = 'idle';
+        updateStatusUI();
+      }
+
+      function handlePrimaryAction() {
+        ensureAudioContext();
+        triggerJump();
+        if (state === 'idle' || state === 'error') {
+          startListening();
+        } else if (state === 'listening') {
+          stopListening();
+        } else {
+          interrupt();
+        }
+      }
+
+      function triggerPetting() {
+        if (state !== 'idle') return;
+        isHappyPetting = true;
+        triggerJump();
+        clearTimeout(petTimer);
+        petTimer = setTimeout(() => {
+          isHappyPetting = false;
+        }, 1450);
+      }
+
+      function triggerShake() {
+        spinTarget += Math.PI * 2;
+        triggerJump();
+      }
+
+      function setVolume(next) {
+        volume = Math.max(0.1, Math.min(1.0, next));
+        crownHudFill.style.height = `${Math.round(volume * 100)}%`;
+        crownHud.classList.add('visible');
+        clearTimeout(crownTimer);
+        crownTimer = setTimeout(() => crownHud.classList.remove('visible'), 1100);
+      }
+
+      function togglePage(forceTranscript) {
+        showingTranscript = typeof forceTranscript === 'boolean' ? forceTranscript : !showingTranscript;
+        pagesEl.classList.toggle('show-transcript', showingTranscript);
+        dot0.classList.toggle('active', !showingTranscript);
+        dot1.classList.toggle('active', showingTranscript);
+      }
+
+      function updateStatusUI() {
+        const show = !isConnected || state !== 'idle';
+        statusPill.classList.toggle('visible', show);
+        if (!isConnected) {
+          statusDot.style.background = '#fb923c';
+          statusText.textContent = 'Conectando';
+          return;
+        }
+        const map = {
+          idle: ['#34d399', ''],
+          listening: ['#2dd4bf', 'Ouvindo'],
+          thinking: ['#c084fc', 'Pensando'],
+          speaking: ['#38bdf8', 'Falando'],
+          error: ['#f87171', 'Reconectando']
+        };
+        const [color, label] = map[state] || map.idle;
+        statusDot.style.background = color;
+        statusText.textContent = label;
+      }
+
+      function showTransientCard(text) {
+        transientCard.textContent = text;
+        transientCard.classList.add('visible');
+        clearTimeout(cardTimer);
+        cardTimer = setTimeout(() => transientCard.classList.remove('visible'), 4000);
+      }
+
+      function renderTranscripts() {
+        if (transcripts.length === 0) return;
+        transcriptPage.innerHTML = transcripts
+          .map(
+            (item) => `
+            <div class="transcript-item">
+              <div class="transcript-role ${item.role === 'user' ? 'user' : 'assistant'}">
+                ${item.role === 'user' ? 'Você' : 'Muse'}
+              </div>
+              <div>${item.text.replace(/</g, '&lt;')}</div>
+            </div>`
+          )
+          .join('');
+        transcriptPage.scrollTop = transcriptPage.scrollHeight;
+      }
+
+      // Gestos na tela (Tap, Push-to-Talk, Double Tap carinho, Swipe, Gaze tracking)
+      let pressTimer = null;
+      let isPTT = false;
+      let pointerDownX = 0;
+      let lastTapAt = 0;
+
+      watchScreen.addEventListener('pointermove', (e) => {
+        const rect = watchScreen.getBoundingClientRect();
+        gazeTargetX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+        gazeTargetY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      });
+
+      watchScreen.addEventListener('pointerleave', () => {
+        gazeTargetX = 0;
+        gazeTargetY = 0;
+      });
+
+      watchScreen.addEventListener('pointerdown', (e) => {
+        pointerDownX = e.clientX;
+        if (showingTranscript) return;
+        isPTT = false;
+        pressTimer = setTimeout(() => {
+          isPTT = true;
+          ensureAudioContext();
+          triggerJump();
+          startListening();
+        }, 360);
+      });
+
+      watchScreen.addEventListener('pointerup', (e) => {
+        clearTimeout(pressTimer);
+        const dx = e.clientX - pointerDownX;
+
+        if (Math.abs(dx) > 42) {
+          togglePage(dx < 0);
+          if (isPTT) {
+            isPTT = false;
+            stopListening();
+          }
+          return;
+        }
+
+        if (showingTranscript) return;
+
+        if (isPTT) {
+          isPTT = false;
+          stopListening();
+          return;
+        }
+
+        const now = Date.now();
+        if (now - lastTapAt < 280) {
+          lastTapAt = 0;
+          triggerPetting();
+          return;
+        }
+        lastTapAt = now;
+        setTimeout(() => {
+          if (lastTapAt === now) {
+            handlePrimaryAction();
+          }
+        }, 220);
+      });
+
+      // Digital Crown via scroll do mouse ou arraste
+      watchScreen.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        setVolume(volume + (e.deltaY < 0 ? 0.05 : -0.05));
+      }, { passive: false });
+
+      const crownEl = document.getElementById('crown');
+      let crownDragging = false;
+      let crownStartY = 0;
+      crownEl.addEventListener('pointerdown', (e) => {
+        crownDragging = true;
+        crownStartY = e.clientY;
+        crownEl.setPointerCapture(e.pointerId);
+      });
+      crownEl.addEventListener('pointermove', (e) => {
+        if (!crownDragging) return;
+        const dy = crownStartY - e.clientY;
+        crownStartY = e.clientY;
+        setVolume(volume + dy * 0.008);
+      });
+      crownEl.addEventListener('pointerup', () => { crownDragging = false; });
+
+      // Botões auxiliares
+      document.getElementById('sideButton').addEventListener('click', () => {
+        if (showingTranscript) togglePage(false);
+        else interrupt();
+      });
+      document.getElementById('btnDoubleTap').addEventListener('click', handlePrimaryAction);
+      document.getElementById('btnPet').addEventListener('click', triggerPetting);
+      document.getElementById('btnShake').addEventListener('click', triggerShake);
+      document.getElementById('btnSwipe').addEventListener('click', () => togglePage());
+
+      // Desenho vetorial 60 fps idêntico ao MuseAvatarView.swift
+      function roundedRectPath(x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function drawFrame(nowMs) {
+        const t = nowMs / 1000;
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        // Física de mola para pulo e giro
+        jumpVel += -jumpY * 0.22;
+        jumpVel *= 0.72;
+        jumpY += jumpVel;
+        spinAngle += (spinTarget - spinAngle) * 0.14;
+        gazeX += (gazeTargetX - gazeX) * 0.12;
+        gazeY += (gazeTargetY - gazeY) * 0.12;
+
+        const scaleBoost = 0.85 + volume * 0.25;
+        let energy = 0.05;
+        if (state === 'listening') energy = inputPower;
+        else if (state === 'speaking') energy = outputPower;
+        else if (state === 'thinking') energy = 0.32 + 0.22 * Math.sin(t * 6.5);
+        else if (state === 'error') energy = 0;
+        else if (isHappyPetting) energy = 0.22;
+
+        const breath = Math.sin(t * 2.2) * 0.028;
+        let bounceY = Math.sin(t * 1.9) * 3.0;
+        if (isHappyPetting) bounceY = -Math.abs(Math.sin(t * 11.0)) * 7.0;
+        else if (state === 'listening') bounceY = -energy * 16.0 - Math.abs(Math.sin(t * 7.5)) * energy * 5.0;
+        else if (state === 'speaking') bounceY = -Math.abs(Math.sin(t * 9.5)) * (3.5 + energy * 13.0);
+        else if (state === 'thinking') bounceY = Math.sin(t * 4.5) * 5.0;
+        else if (state === 'error') bounceY = 6.0;
+
+        const stretchY = (1.0 + breath + energy * 0.14) * scaleBoost;
+        const squashX = (1.0 - breath * 0.55 - energy * 0.07) * scaleBoost;
+        const minDim = Math.min(w, h);
+        const baseW = minDim * 0.64 * squashX;
+        const baseH = minDim * 0.58 * stretchY;
+
+        let c1 = 'rgb(87, 163, 255)';
+        let c2 = 'rgb(117, 87, 250)';
+        let glowRgba1 = `rgba(87, 163, 255, ${0.24 + energy * 0.26})`;
+        let glowRgba2 = 'rgba(117, 87, 250, 0.06)';
+        let ringColor = `rgba(87, 163, 255,`;
+
+        if (isHappyPetting) {
+          c1 = 'rgb(250, 173, 217)';
+          c2 = 'rgb(148, 115, 255)';
+          glowRgba1 = 'rgba(250, 173, 217, 0.34)';
+          glowRgba2 = 'rgba(148, 115, 255, 0.08)';
+        } else if (state === 'listening') {
+          c1 = 'rgb(46, 224, 194)';
+          c2 = 'rgb(36, 143, 250)';
+          glowRgba1 = `rgba(46, 224, 194, ${0.26 + energy * 0.3})`;
+          glowRgba2 = 'rgba(36, 143, 250, 0.08)';
+          ringColor = 'rgba(46, 224, 194,';
+        } else if (state === 'thinking') {
+          c1 = 'rgb(189, 107, 255)';
+          c2 = 'rgb(245, 102, 184)';
+          glowRgba1 = `rgba(189, 107, 255, ${0.28 + energy * 0.24})`;
+          glowRgba2 = 'rgba(245, 102, 184, 0.08)';
+        } else if (state === 'speaking') {
+          c1 = 'rgb(82, 199, 255)';
+          c2 = 'rgb(143, 112, 255)';
+          glowRgba1 = `rgba(82, 199, 255, ${0.26 + energy * 0.3})`;
+          glowRgba2 = 'rgba(143, 112, 255, 0.08)';
+          ringColor = 'rgba(82, 199, 255,';
+        } else if (state === 'error') {
+          c1 = 'rgb(245, 82, 92)';
+          c2 = 'rgb(189, 46, 102)';
+          glowRgba1 = 'rgba(245, 82, 92, 0.24)';
+          glowRgba2 = 'rgba(189, 46, 102, 0.06)';
+        }
+
+        const cx = w / 2 + gazeX * 5.0;
+        const cy = h / 2 + 2 + bounceY + jumpY + gazeY * 4.0;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(spinAngle);
+
+        // 1. Halo ambiente minimalista
+        const glowR = Math.max(baseW, baseH) * (0.78 + energy * 0.24);
+        const halo = ctx.createRadialGradient(0, 0, Math.min(baseW, baseH) * 0.18, 0, 0, glowR);
+        halo.addColorStop(0, glowRgba1);
+        halo.addColorStop(0.6, glowRgba2);
+        halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Anel acústico único nos estados ativos
+        if (state === 'listening' || state === 'speaking') {
+          const phase = (t * 1.15) % 1.0;
+          const rScale = 1.04 + phase * (0.28 + energy * 0.28);
+          const rw = baseW * rScale;
+          const rh = baseH * rScale;
+          roundedRectPath(-rw / 2, -rh / 2, rw, rh, Math.min(rw, rh) * 0.48);
+          ctx.strokeStyle = `${ringColor} ${(1 - phase) * (0.3 + energy * 0.45)})`;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+
+        // 3. Corpo principal estilo pebble
+        const grad = ctx.createLinearGradient(-baseW * 0.15, -baseH / 2, baseW * 0.15, baseH / 2);
+        grad.addColorStop(0, c1);
+        grad.addColorStop(1, c2);
+        roundedRectPath(-baseW / 2, -baseH / 2, baseW, baseH, Math.min(baseW, baseH) * 0.46);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // 4. Brilho especular superior
+        const hiGrad = ctx.createLinearGradient(0, -baseH * 0.42, 0, -baseH * 0.24);
+        hiGrad.addColorStop(0, 'rgba(255,255,255,0.28)');
+        hiGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = hiGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, -baseH * 0.33, baseW * 0.28, baseH * 0.09, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 5. Olhos expressivos
+        const blinkCycle = t % 4.5;
+        const isBlinking = (state === 'idle' || state === 'listening') && !isHappyPetting && blinkCycle > 4.34;
+        const eyeSpacing = baseW * 0.195;
+        const eyeY = -baseH * 0.045;
+        const gx = (state === 'thinking' ? Math.sin(t * 4.2) * 3.8 : Math.sin(t * 0.8) * 1.4) + gazeX * 5.0;
+        const gy = (state === 'thinking' ? -2.8 : 0) + gazeY * 3.5;
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.fillStyle = '#ffffff';
+        ctx.lineCap = 'round';
+
+        for (const side of [-1, 1]) {
+          const ex = side * eyeSpacing + gx;
+          const ey = eyeY + gy;
+
+          if (state === 'error') {
+            const r = baseW * 0.05;
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(ex - r, ey - r); ctx.lineTo(ex + r, ey + r);
+            ctx.moveTo(ex + r, ey - r); ctx.lineTo(ex - r, ey + r);
+            ctx.stroke();
+          } else if (isHappyPetting || state === 'speaking') {
+            const r = baseW * 0.066;
+            ctx.lineWidth = 3.0;
+            ctx.beginPath();
+            ctx.arc(ex, ey + 2.5, r, Math.PI * 1.14, Math.PI * 1.86);
+            ctx.stroke();
+          } else if (isBlinking) {
+            const bw = baseW * 0.072;
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(ex - bw, ey);
+            ctx.lineTo(ex + bw, ey);
+            ctx.stroke();
+          } else {
+            const ew = baseW * (state === 'listening' ? 0.056 : 0.048);
+            const eh = baseH * (state === 'listening' ? 0.086 + energy * 0.025 : 0.074);
+            ctx.beginPath();
+            ctx.ellipse(ex, ey, ew, eh, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Bochechas coradas durante carinho
+        if (isHappyPetting) {
+          ctx.fillStyle = 'rgba(255, 115, 166, 0.48)';
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.ellipse(side * baseW * 0.26, eyeY + baseH * 0.14, 7.5, 4.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 6. Boca / indicador expressivo
+        const mx = gx * 0.4;
+        const my = baseH * 0.17 + gy * 0.4;
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+
+        if (state === 'speaking') {
+          const mw = baseW * (0.14 + energy * 0.12);
+          const mh = Math.max(4, baseH * (0.055 + energy * 0.15));
+          roundedRectPath(mx - mw / 2, my - mh / 2, mw, mh, mh / 2);
+          ctx.fill();
+        } else if (state === 'thinking') {
+          for (const idx of [-1, 0, 1]) {
+            const pulse = 0.5 + 0.5 * Math.sin(t * 7.0 - idx * 0.85);
+            ctx.fillStyle = `rgba(255,255,255,${0.48 + pulse * 0.52})`;
+            ctx.beginPath();
+            ctx.arc(mx + idx * 9.5, my, 2.5 + pulse * 1.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (state === 'listening') {
+          const bw = baseW * (0.13 + energy * 0.17);
+          const bh = Math.max(3.6, 4 + energy * 8.5);
+          roundedRectPath(mx - bw / 2, my - bh / 2, bw, bh, bh / 2);
+          ctx.fill();
+        } else if (state === 'error') {
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(mx, my + 8, baseW * 0.08, Math.PI * 1.18, Math.PI * 1.82);
+          ctx.stroke();
+        } else {
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(mx, my - 4, baseW * (isHappyPetting ? 0.105 : 0.082), Math.PI * 0.14, Math.PI * 0.86);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+        requestAnimationFrame(drawFrame);
+      }
+
+      connectWS();
+      requestAnimationFrame(drawFrame);
+    })();
+  </script>
+</body>
+</html>

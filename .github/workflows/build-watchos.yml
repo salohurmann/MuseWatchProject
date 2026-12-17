@@ -1,0 +1,62 @@
+name: Build MuseWatch.ipa (iOS + watchOS Series 10)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    name: Gerar MuseWatch.ipa (macOS Cloud)
+    runs-on: macos-15
+
+    steps:
+      - name: Baixar código-fonte
+        uses: actions/checkout@v4
+
+      - name: Verificar Xcode
+        run: xcodebuild -version
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Gerar MuseWatch.xcodeproj (iOS + watchOS embutido)
+        run: xcodegen generate
+
+      - name: Compilar iOS Companion + MuseWatch.app embutido
+        run: |
+          xcodebuild \
+            -project MuseWatch.xcodeproj \
+            -scheme MuseWatchCompanion \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empacotar MuseWatch.ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/MuseWatchCompanion.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Erro: MuseWatchCompanion.app não encontrado em $APP_PATH"
+            find build/DerivedData/Build/Products -maxdepth 3
+            exit 1
+          fi
+          cp -R "$APP_PATH" build/ipa/Payload/
+          if [ ! -d "build/ipa/Payload/MuseWatchCompanion.app/Watch/MuseWatch.app" ]; then
+            echo "Aviso: Watch/MuseWatch.app não foi embutido automaticamente; copiando da pasta Release-watchos..."
+            mkdir -p build/ipa/Payload/MuseWatchCompanion.app/Watch
+            cp -R "build/DerivedData/Build/Products/Release-watchos/MuseWatch.app" build/ipa/Payload/MuseWatchCompanion.app/Watch/
+          fi
+          ls -la build/ipa/Payload/MuseWatchCompanion.app/Watch/
+          cd build/ipa
+          zip -r -y ../MuseWatch.ipa Payload
+
+      - name: Publicar MuseWatch.ipa para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: MuseWatch-IPA
+          path: build/MuseWatch.ipa
